@@ -16,9 +16,9 @@ app.use(express.json());
 //3. mysql DB정보 설정
 const mysql = require('mysql');// sql변수 생성
 const connection = mysql.createConnection({
-  host:'localhost',
+  host:'svc.sel3.cloudtype.app',
   user:'root',
-  password:'',
+  password:'1234',
   database:'green'
 });
 
