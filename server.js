@@ -1,4 +1,4 @@
-require('dotenv').config();
+//require('dotenv').config();
 //1. express 서버 설정
 const express = require('express'); //express 기본 라우팅
 const app = express(); //express객체 생성
