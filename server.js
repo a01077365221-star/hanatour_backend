@@ -2,11 +2,11 @@
 const express = require('express'); // express 기본 라우팅
 const cors = require('cors'); // 특정 출처 주소에서 요청한 내용을 허용해주기 위함
 const app = express(); // express 객체 생성
-const port = process.env.PORT || 9070; // 환경변수 포트 우선, 없으면 9070
+const port = 9070; // backend 기본 포트번호 설정
 
 const bcrypt = require('bcrypt'); //해쉬암호화
 const jwt = require('jsonwebtoken'); //인증시 토큰 생성을 위함
-const SECRET_KEY = process.env.JWT_SECRET || 'test'; //JWT 서명시 사용할 비밀 키
+const SECRET_KEY = 'test'; //JWT 서명시 사용할 비밀 키 초기값
 
 const multer = require('multer'); //브라우저가 보낸 파일을 서버에서 받을 수 있게
 const path = require('path'); //폴더 경로를 운영체제(윈도우/맥)에 상관없이 올바르게 이어 붙이기
@@ -48,17 +48,16 @@ const upload = multer({
 });
 
 // 업로드한 이미지를 브라우저에서 볼 수 있게 공개
-// -> http://localhost:9070/uploads/osaka_01.png
+// -> https://port-0-hanatour-backend-my8bzn1o5cb350be.sel3.cloudtype.app/uploads/osaka_01.png
 app.use('/uploads', express.static(uploadDir));
 
 // 3. mysql DB 정보 설정
 const mysql = require('mysql'); // sql 변수 생성
 const connection = mysql.createConnection({
   host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER || 'root',
+  user: 'root',
   password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'hanatour',
+  database: 'hanatour',
   dateStrings: true
 });
 
@@ -71,11 +70,12 @@ connection.connect((err) => {
   console.log('MYSQL DB 연결 성공');
 });
 
-// 5. 서버 실행
+// 5. npm run dev 명령어 실행 시 콘솔모드에 내용 출력하기
 app.listen(port, () => {
-  console.log(`Listening on ${port}...`); // 백엔드 서버 동작중...
+  console.log('Listening...'); // 백엔드 서버 동작중...
 });
 
+// localhost:9070
 // 6. GET 조회하기 (SELECT ~)
 app.get('/', (req, res) => {
   res.json('Excused from Backend');
@@ -203,7 +203,7 @@ app.get('/packages/list/:region', (req, res) => {
   회원목록 조회 (members)
 ===========================*/
 app.get('/members', (req, res) => {
-  connection.query('select * from members', (err, results) => {
+  connection.query('select member_id, login_id, name, nickname, phone, email, birth_date, mileage, created_at, last_login_at from members', (err, results) => {
     if (err) {//조회 실패시
       console.log('쿼리문 오류:', err);
       res.status(500).json({ err: 'DB 쿼리 오류' });
@@ -233,6 +233,10 @@ app.get('/orders', (req, res) => {
   라우터 분리 (routes 폴더)
 ===========================*/
 const noticesRouter = require('./routes/notices')(connection);
+app.post('/notices/upload', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: '파일이 없습니다.' });
+  res.json({ file_path: req.file.filename });
+});
 app.use('/notices', noticesRouter);
 
 const membersRouter = require('./routes/members')(connection, SECRET_KEY);
