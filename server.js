@@ -1,3 +1,4 @@
+require('dotenv').config();
 //1. express 서버 설정
 const express = require('express'); //express 기본 라우팅
 const app = express(); //express객체 생성
@@ -16,10 +17,10 @@ app.use(express.json());
 //3. mysql DB정보 설정
 const mysql = require('mysql');// sql변수 생성
 const connection = mysql.createConnection({
-  host:'database',
-  user:'root',
-  password:'1234',
-  database:'green'
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME
 });
 
 //4. db접속시 에러가 나는 경우와 접속 성공시 메세지 띄우기
@@ -352,23 +353,32 @@ app.put('/fruits/:num', (req, res)=>{
 // 회원가입 처리
 app.post('/register', async(req, res)=>{
   const {username, password} = req.body; //프론트엔드에서 넘겨준 id, password 받기위한 변수
-  
-  const hash = await bcrypt.hash(password, 10);//패스워드 hash함호화 시켜서 다시 저장
 
-  //db에 데이터 입력을 위한 쿼리문 작성
-  connection.query(
-    'INSERT INTO users (username, password) values (?, ?)', [username, hash], (err)=>{
-      //실패시 에러를 띄우고 
-      if(err){ 
-        if(err.code == 'ER_DUP_ENTRY'){
-          return res.status(400).json({error:'이미 존재하는 아이디입니다.'});
+  if (!username || !password) {
+    return res.status(400).json({error:'아이디와 비밀번호를 모두 입력해 주세요.'});
+  }
+
+  try{
+    const hash = await bcrypt.hash(password, 10);//패스워드 hash함호화 시켜서 다시 저장
+
+    //db에 데이터 입력을 위한 쿼리문 작성
+    connection.query(
+      'INSERT INTO users (username, password) values (?, ?)', [username, hash], (err)=>{
+        //실패시 에러를 띄우고 
+        if(err){ 
+          if(err.code == 'ER_DUP_ENTRY'){
+            return res.status(400).json({error:'이미 존재하는 아이디입니다.'});
+          }
+          return res.status(500).json({error:'회원가입 실패'});
         }
-        return res.status(500).json({error:'회원가입 실패'});
+        //성공시 사용자 정보 가져오기
+        res.json({success:true});
       }
-      //성공시 사용자 정보 가져오기
-      res.json({success:true});
-    }
-  );
+    );
+  }catch(err){
+    console.error('회원가입 처리 오류 :', err);
+    return res.status(500).json({error:'서버 오류가 발생하였습니다.'});
+  }
 });
 
 // 로그인 처리
@@ -386,18 +396,23 @@ app.post('/login', (req, res)=>{
     //맞으면 해당 데이터 저장
     const user = result[0];//조회된 첫번째 데이터
 
-    //사용자가 입력한 pw, db에 있는 pw와 비교
-    const isMatch = await bcrypt.compare(password,user.password);
+    try{
+      //사용자가 입력한 pw, db에 있는 pw와 비교
+      const isMatch = await bcrypt.compare(password,user.password);
 
-    if(!isMatch){
-      return res.status(401).json({error:'아이디 또는 비밀번호가 틀립니다.'});
+      if(!isMatch){
+        return res.status(401).json({error:'아이디 또는 비밀번호가 틀립니다.'});
+      }
+
+      //위 과정에서 id와 pw가 일치하면 토큰을 생성합니다. (1시간)
+      const token = jwt.sign({id:user.id, username:username}, SECRET_KEY, {expiresIn:'1h'});
+
+      //토큰발급
+      res.json({token});
+    }catch(err){
+      console.error('로그인 처리 오류 :', err);
+      return res.status(500).json({error:'서버 오류가 발생하였습니다.'});
     }
-
-    //위 과정에서 id와 pw가 일치하면 토큰을 생성합니다. (1시간)
-    const token = jwt.sign({id:user.id, username:username}, SECRET_KEY, {expiresIn:'1h'});
-
-    //토큰발급
-    res.json({token});
   });
 })
 
@@ -442,17 +457,23 @@ app.post(
     }
 
     const user = result[0]; //존재하는 데이터 담기
-    const isMatch = await bcrypt.compare(password, user.password);
 
-    if(!isMatch){ //입력한 패스워드와 db패스워드가 틀리면
-      return res.status(401).json({error:'아이디 또는 비밀번호가 틀립니다.'})
+    try{
+      const isMatch = await bcrypt.compare(password, user.password);
+
+      if(!isMatch){ //입력한 패스워드와 db패스워드가 틀리면
+        return res.status(401).json({error:'아이디 또는 비밀번호가 틀립니다.'})
+      }
+
+      //맞다면 토큰을 생성 합니다.(1시간)
+      const token = jwt.sign({id:user.id, username:user.username}, SECRET_KEY, {expiresIn:'1h'});
+
+      //토큰 발급하기
+      res.json({token});
+    }catch(err){
+      console.error('로그인2 처리 오류 :', err);
+      return res.status(500).json({error:'서버 오류가 발생하였습니다.'});
     }
-
-    //맞다면 토큰을 생성 합니다.(1시간)
-    const token = jwt.sign({id:user.id, username:user.username}, SECRET_KEY, {expiresIn:'1h'});
-
-    //토큰 발급하기
-    res.json({token});
   });
 });
 
